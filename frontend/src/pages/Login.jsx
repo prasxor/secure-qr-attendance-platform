@@ -1,132 +1,112 @@
-// import { useState, useContext } from "react";
-// import { useNavigate } from "react-router-dom";
-// import { AuthContext } from "../context/AuthContext";
+import { useContext, useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { AuthContext } from '../context/AuthContext';
 
-// function Login() {
-//   const [email, setEmail] = useState("");
-//   const [password, setPassword] = useState("");
-//   const { login } = useContext(AuthContext);
-//   const navigate = useNavigate();
-
-//   const handleSubmit = async (e) => {
-//     e.preventDefault();
-
-//     try {
-//       await login(email, password);
-//       navigate("/profile");
-//     } catch (err) {
-//       alert("Login failed");
-//     }
-//   };
-
-//   return (
-//     <div>
-//       <h2>Login</h2>
-
-//       <form onSubmit={handleSubmit}>
-//         <input
-//           type="email"
-//           placeholder="Email"
-//           value={email}
-//           onChange={(e) => setEmail(e.target.value)}
-//         />
-
-//         <input
-//           type="password"
-//           placeholder="Password"
-//           value={password}
-//           onChange={(e) => setPassword(e.target.value)}
-//         />
-
-//         <button type="submit">Login</button>
-//       </form>
-//     </div>
-//   );
-// }
-
-// export default Login;
-
-
-import { useState, useContext } from "react";
-import { useNavigate } from "react-router-dom";
-import { AuthContext } from "../context/AuthContext";
-
-const Login = () => {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [message, setMessage] = useState("");
-  const { login } = useContext(AuthContext);
+export default function Login() {
+  const { user, sendEmailCode, sendPhoneCode, verifyCode, signInWithGoogle } = useContext(AuthContext);
+  const [method, setMethod] = useState('email');
+  const [channel, setChannel] = useState('sms');
+  const [destination, setDestination] = useState('');
+  const [code, setCode] = useState('');
+  const [codeSent, setCodeSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const location = useLocation();
   const navigate = useNavigate();
+  const destinationPath = `${location.state?.from?.pathname ?? '/events'}${location.state?.from?.search ?? ''}`;
 
-  const handleLogin = async (e) => {
-    e.preventDefault();
+  useEffect(() => {
+    if (user) navigate(destinationPath, { replace: true });
+  }, [user, destinationPath, navigate]);
 
+  const sendCode = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    setMessage('');
     try {
-      await login(email, password);
-      navigate("/profile");
-    } catch (err) {
-      setMessage("Invalid credentials");
+      if (method === 'email') await sendEmailCode(destination);
+      else await sendPhoneCode(destination, channel);
+      setCodeSent(true);
+      setMessage(`Verification code sent to ${destination}`);
+    } catch (error) {
+      setMessage(error.message || 'Could not send a verification code');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const verify = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    setMessage('');
+    try {
+      await verifyCode({
+        ...(method === 'email' ? { email: destination } : { phone: destination }),
+        token: code,
+      });
+      navigate(destinationPath, { replace: true });
+    } catch (error) {
+      setMessage(error.message || 'That code could not be verified');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const googleLogin = async () => {
+    setBusy(true);
+    setMessage('');
+    try {
+      await signInWithGoogle(destinationPath);
+    } catch (error) {
+      setMessage(error.message || 'Google sign-in could not start');
+      setBusy(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-indigo-100 to-purple-100">
-      <div className="bg-white shadow-2xl rounded-2xl p-8 w-full max-w-md">
-        <h2 className="text-2xl font-bold text-center mb-6">Login</h2>
+    <main className="min-h-screen bg-gradient-to-br from-indigo-100 to-purple-100 flex items-center justify-center p-4">
+      <section className="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl">
+        <h1 className="text-3xl font-bold text-center">Sign in to continue</h1>
+        <p className="mt-2 text-center text-gray-600">Hosts and guests can use the same account.</p>
 
-        <form onSubmit={handleLogin} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-600 mb-1">
-              Email
+        <button onClick={googleLogin} disabled={busy} className="mt-7 w-full rounded-lg border px-4 py-3 font-semibold hover:bg-gray-50 disabled:opacity-50">
+          Continue with Google
+        </button>
+
+        <div className="my-5 flex items-center gap-3 text-sm text-gray-400"><span className="h-px flex-1 bg-gray-200" />or verify with a code<span className="h-px flex-1 bg-gray-200" /></div>
+
+        <div className="mb-4 grid grid-cols-2 rounded-lg bg-gray-100 p-1">
+          <button onClick={() => { setMethod('email'); setCodeSent(false); setMessage(''); }} className={`rounded-md py-2 ${method === 'email' ? 'bg-white shadow' : ''}`}>Email</button>
+          <button onClick={() => { setMethod('phone'); setCodeSent(false); setMessage(''); }} className={`rounded-md py-2 ${method === 'phone' ? 'bg-white shadow' : ''}`}>Phone</button>
+        </div>
+
+        {!codeSent ? (
+          <form onSubmit={sendCode} className="space-y-4">
+            <label className="block text-sm font-medium text-gray-700">
+              {method === 'email' ? 'Email address' : 'Phone number with country code'}
+              <input required type={method === 'email' ? 'email' : 'tel'} value={destination} onChange={(event) => setDestination(event.target.value)} placeholder={method === 'email' ? 'you@example.com' : '+14155550123'} className="mt-1 w-full rounded-lg border px-4 py-3" />
             </label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-400"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-600 mb-1">
-              Password
+            {method === 'phone' && (
+              <label className="block text-sm font-medium text-gray-700">Send code by
+                <select value={channel} onChange={(event) => setChannel(event.target.value)} className="mt-1 w-full rounded-lg border px-4 py-3">
+                  <option value="sms">SMS</option><option value="whatsapp">WhatsApp</option>
+                </select>
+              </label>
+            )}
+            <button disabled={busy} className="w-full rounded-lg bg-indigo-600 py-3 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">{busy ? 'Sending…' : 'Send verification code'}</button>
+          </form>
+        ) : (
+          <form onSubmit={verify} className="space-y-4">
+            <label className="block text-sm font-medium text-gray-700">Verification code sent to {destination}
+              <input required inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(event) => setCode(event.target.value)} className="mt-1 w-full rounded-lg border px-4 py-3 tracking-widest" />
             </label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-400"
-            />
-          </div>
-
-          <button
-            type="submit"
-            className="w-full bg-indigo-600 text-white py-2 rounded-lg hover:bg-indigo-700 transition"
-          >
-            Login
-          </button>
-        </form>
-
-        {message && (
-          <p className="mt-4 text-center text-sm text-red-500">
-            {message}
-          </p>
+            <button disabled={busy} className="w-full rounded-lg bg-indigo-600 py-3 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">{busy ? 'Verifying…' : 'Verify and continue'}</button>
+            <button type="button" onClick={() => { setCodeSent(false); setCode(''); }} className="w-full py-2 text-sm text-indigo-700">Use a different address</button>
+          </form>
         )}
 
-        <p className="mt-4 text-center text-sm">
-          Don't have an account?{" "}
-          <span
-            onClick={() => navigate("/register")}
-            className="text-indigo-600 cursor-pointer hover:underline"
-          >
-            Register
-          </span>
-        </p>
-      </div>
-    </div>
+        {message && <p role="status" className="mt-4 text-center text-sm text-gray-700">{message}</p>}
+      </section>
+    </main>
   );
-};
-
-export default Login;
+}

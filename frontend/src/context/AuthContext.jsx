@@ -1,50 +1,86 @@
-import { createContext, useState, useEffect, Children } from "react";
-import http from "../api/http"
+import { createContext, useEffect, useState } from 'react';
+import { requireSupabase, supabase } from '../lib/supabase';
 
-export const AuthContext = createContext();
+export const AuthContext = createContext(null);
 
-export const AuthProvider = ({ children }) => {
-    const [user, setUser] = useState(null);
-    const [loading, setLoading] = useState(true);
+export function AuthProvider({ children }) {
+  const [session, setSession] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-    useEffect(() => {
-        const token = localStorage.getItem("token");
-
-        if (!token) {
-            setLoading(false);
-            return;
-        }
-
-        http.get("/auth/me")
-            .then(res => {
-                setUser(res.data);
-            })
-            .catch(() => {
-                localStorage.removeItem("token");
-            })
-            .finally(() => {
-                setLoading(false)
-            })
-    }, []);
-
-    const login = async (email, password) => {
-        const res = await http.post("/auth/login", { email, password });
-        localStorage.setItem("token", res.data.access_token);
-        setUser({
-            user_id: res.data.user_id,
-            is_admin: res.data.is_admin,
-            user_name : res.data.name
-        });
-    };
-
-    const logout = () => {
-        localStorage.removeItem("token")
-        setUser(null);
+  useEffect(() => {
+    if (!supabase) {
+      setLoading(false);
+      return undefined;
     }
 
-    return (
-        <AuthContext.Provider value={{ user, login, logout,loading }}>
-            {children}
-        </AuthContext.Provider>
-    )
-};
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      setLoading(false);
+    }).catch(() => setLoading(false));
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const signInWithGoogle = async (redirectPath = '/events') => {
+    const client = requireSupabase();
+    const { error } = await client.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: `${window.location.origin}${redirectPath}` },
+    });
+    if (error) throw error;
+  };
+
+  const sendEmailCode = async (email) => {
+    const client = requireSupabase();
+    const { error } = await client.auth.signInWithOtp({
+      email: email.trim().toLowerCase(),
+      options: { shouldCreateUser: true },
+    });
+    if (error) throw error;
+  };
+
+  const sendPhoneCode = async (phone, channel = 'sms') => {
+    const client = requireSupabase();
+    const { error } = await client.auth.signInWithOtp({
+      phone: phone.trim(),
+      options: { shouldCreateUser: true, channel },
+    });
+    if (error) throw error;
+  };
+
+  const verifyCode = async ({ email, phone, token }) => {
+    const client = requireSupabase();
+    const type = email ? 'email' : 'sms';
+    const { data, error } = await client.auth.verifyOtp({
+      ...(email ? { email: email.trim().toLowerCase() } : { phone: phone.trim() }),
+      token: token.trim(),
+      type,
+    });
+    if (error) throw error;
+    setSession(data.session);
+    return data;
+  };
+
+  const logout = async () => {
+    if (supabase) await supabase.auth.signOut();
+    setSession(null);
+  };
+
+  return (
+    <AuthContext.Provider value={{
+      user: session?.user ?? null,
+      session,
+      loading,
+      signInWithGoogle,
+      sendEmailCode,
+      sendPhoneCode,
+      verifyCode,
+      logout,
+    }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}

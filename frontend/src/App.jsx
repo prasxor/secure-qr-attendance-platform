@@ -1,9 +1,10 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom"
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom"
 import Login from "./pages/Login"
-import Register from "./pages/Register"
 import Profile from "./pages/Profile"
 import EditProfile from "./pages/EditProfile"
 import AdminScanner from "./pages/AdminScanner"
+import EventsDashboard from "./pages/EventsDashboard"
+import ClaimInvitation from "./pages/ClaimInvitation"
 import ProtectedRoute from "./components/ProtectedRoute"
 import { AuthProvider } from "./context/AuthContext"
 
@@ -15,7 +16,9 @@ function App() {
       <AuthProvider>
         <Routes>
           <Route path="/" element={<Login />} />
-          <Route path="/register" element={<Register />} />
+          <Route path="/register" element={<Navigate to="/" replace />} />
+          <Route path="/events" element={<ProtectedRoute><EventsDashboard /></ProtectedRoute>} />
+          <Route path="/claim" element={<ProtectedRoute><ClaimInvitation /></ProtectedRoute>} />
 
           <Route path="/profile" element={
             <ProtectedRoute><Profile /></ProtectedRoute>} />

@@ -1,132 +1,58 @@
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import http from "../api/http";
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import http from '../api/http';
 
-function EditProfile() {
+export default function EditProfile() {
   const navigate = useNavigate();
-
-  const [formData, setFormData] = useState({
-    phone: "",
-    bio: "",
-    photo_url: "",
-  });
-
-  const [message, setMessage] = useState("");
+  const [form, setForm] = useState({ name: '', bio: '', photo_url: '' });
+  const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    const fetchProfile = async () => {
-      try {
-        const res = await http.get("/profile");
-        setFormData({
-          phone: res.data.phone || "",
-          bio: res.data.bio || "",
-          photo_url: res.data.photo_url || "",
-        });
-      } catch (err) {
-        if (err.response?.status !== 404) {
-          setMessage("Failed to load profile");
-        }
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchProfile();
+    http.get('/profile').then(({ data }) => {
+      setForm({ name: data.name || '', bio: data.bio || '', photo_url: data.photo_url || '' });
+    }).catch((error) => {
+      setMessage(error.response?.data?.error || 'Could not load profile');
+    }).finally(() => setLoading(false));
   }, []);
 
-  const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    });
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
+  const save = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    setMessage('');
     try {
-      const res = await http.post("/profile", formData);
-      setMessage(res.data.message || "Profile updated successfully");
-
-      setTimeout(() => {
-        navigate("/profile");
-      }, 1200);
-    } catch (err) {
-      setMessage(err.response?.data?.error || "Update failed");
+      await http.post('/profile', form);
+      navigate('/profile');
+    } catch (error) {
+      setMessage(error.response?.data?.error || 'Could not save profile');
+    } finally {
+      setSaving(false);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p>Loading...</p>
-      </div>
-    );
-  }
+  if (loading) return <main className="p-8 text-center">Loading profile…</main>;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-100 to-purple-100 flex items-center justify-center p-6">
-      <div className="bg-white shadow-2xl rounded-2xl p-8 w-full max-w-md">
-        <h2 className="text-2xl font-bold text-center mb-6">Edit Profile</h2>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-
-          <div>
-            <label className="block text-sm font-medium text-gray-600 mb-1">
-              Phone
-            </label>
-            <input
-              type="text"
-              name="phone"
-              value={formData.phone}
-              onChange={handleChange}
-              className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-400"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-600 mb-1">
-              Bio
-            </label>
-            <textarea
-              name="bio"
-              value={formData.bio}
-              onChange={handleChange}
-              rows="3"
-              className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-400"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-600 mb-1">
-              Photo URL
-            </label>
-            <input
-              type="text"
-              name="photo_url"
-              value={formData.photo_url}
-              onChange={handleChange}
-              className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-400"
-            />
-          </div>
-
-          <button
-            type="submit"
-            className="w-full bg-indigo-600 text-white py-2 rounded-lg hover:bg-indigo-700 transition"
-          >
-            Save Changes
-          </button>
+    <main className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
+      <section className="w-full max-w-xl rounded-2xl bg-white p-7 shadow-sm">
+        <h1 className="text-2xl font-bold">Edit profile</h1>
+        <p className="mt-2 text-sm text-slate-600">Your phone and email come from verified sign-in and cannot be changed here.</p>
+        <form onSubmit={save} className="mt-6 space-y-4">
+          <label className="block text-sm font-medium">Display name
+            <input required maxLength={100} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2" />
+          </label>
+          <label className="block text-sm font-medium">Bio
+            <textarea maxLength={500} rows={4} value={form.bio} onChange={(event) => setForm({ ...form, bio: event.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2" />
+          </label>
+          <label className="block text-sm font-medium">Photo URL
+            <input type="url" value={form.photo_url} onChange={(event) => setForm({ ...form, photo_url: event.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2" placeholder="https://…" />
+          </label>
+          <button disabled={saving} className="w-full rounded-lg bg-indigo-600 px-4 py-3 font-semibold text-white disabled:opacity-50">{saving ? 'Saving…' : 'Save profile'}</button>
         </form>
-
-        {message && (
-          <p className="mt-4 text-center text-sm text-gray-600">
-            {message}
-          </p>
-        )}
-      </div>
-    </div>
+        {message && <p role="status" className="mt-4 text-sm text-red-700">{message}</p>}
+        <Link to="/profile" className="mt-4 block text-center text-sm text-indigo-700 underline">Cancel</Link>
+      </section>
+    </main>
   );
 }
-
-export default EditProfile;
