@@ -3,6 +3,7 @@ backend/venv/
 __pycache__/
 *.pyc
 .env
+backend/.venv/lib
 
 # React
 frontend/node_modules/
