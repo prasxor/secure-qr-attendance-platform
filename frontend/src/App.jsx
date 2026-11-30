@@ -18,7 +18,7 @@ function App() {
           <Route path="/" element={<Login />} />
           <Route path="/register" element={<Navigate to="/" replace />} />
           <Route path="/events" element={<ProtectedRoute><EventsDashboard /></ProtectedRoute>} />
-          <Route path="/claim" element={<ProtectedRoute><ClaimInvitation /></ProtectedRoute>} />
+          <Route path="/claim" element={<ClaimInvitation />} />
 
           <Route path="/profile" element={
             <ProtectedRoute><Profile /></ProtectedRoute>} />

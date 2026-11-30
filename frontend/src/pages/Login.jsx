@@ -1,6 +1,7 @@
 import { useContext, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { AuthContext } from '../context/AuthContext';
+import { ArrowUpRight, Check, ScanLine } from 'lucide-react';
+import { AuthContext } from '../context/auth-context';
 
 export default function Login() {
   const { user, sendEmailCode, sendPhoneCode, verifyCode, signInWithGoogle } = useContext(AuthContext);
@@ -14,6 +15,7 @@ export default function Login() {
   const location = useLocation();
   const navigate = useNavigate();
   const destinationPath = `${location.state?.from?.pathname ?? '/events'}${location.state?.from?.search ?? ''}`;
+  const openingInvitation = location.state?.from?.pathname === '/claim';
 
   useEffect(() => {
     if (user) navigate(destinationPath, { replace: true });
@@ -64,49 +66,69 @@ export default function Login() {
   };
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-indigo-100 to-purple-100 flex items-center justify-center p-4">
-      <section className="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl">
-        <h1 className="text-3xl font-bold text-center">Sign in to continue</h1>
-        <p className="mt-2 text-center text-gray-600">Hosts and guests can use the same account.</p>
+    <main className="auth-page">
+      <div className="auth-frame">
+        <section className="auth-story">
+          <div className="brand-lockup"><span className="brand-mark"><ScanLine size={19} /></span> Event desk</div>
+          <div className="auth-story-copy">
+            <span className="eyebrow" style={{ color: '#e7c875' }}>A better kind of check-in</span>
+            <h2>Make every arrival feel easy.</h2>
+            <p>One guest list, clear entry, and a calmer door for everyone hosting the day.</p>
+          </div>
+          <div className="auth-ticket">
+            <div><strong>INVITED · VERIFIED · WELCOME</strong><span>Thoughtful access for real-world events.</span></div>
+            <span className="ticket-stamp"><Check size={20} /></span>
+          </div>
+        </section>
 
-        <button onClick={googleLogin} disabled={busy} className="mt-7 w-full rounded-lg border px-4 py-3 font-semibold hover:bg-gray-50 disabled:opacity-50">
-          Continue with Google
-        </button>
+        <section className="auth-form-side">
+          <div className="auth-form">
+            <span className="eyebrow">Secure sign in</span>
+            <h1>Welcome in.</h1>
+            <p className="mt-0 text-sm">Hosts and guests use the same account.</p>
+            {openingInvitation && <p className="notice mt-5">You’re opening an invitation. Sign in with the verified email or phone the host invited. For phone invitations, choose Phone. Google works only when its email matches.</p>}
 
-        <div className="my-5 flex items-center gap-3 text-sm text-gray-400"><span className="h-px flex-1 bg-gray-200" />or verify with a code<span className="h-px flex-1 bg-gray-200" /></div>
+            <button onClick={googleLogin} disabled={busy} className="google-button mt-6 disabled:opacity-50">
+              <span aria-hidden="true" className="text-lg font-bold">G</span> Continue with Google <ArrowUpRight size={16} />
+            </button>
 
-        <div className="mb-4 grid grid-cols-2 rounded-lg bg-gray-100 p-1">
-          <button onClick={() => { setMethod('email'); setCodeSent(false); setMessage(''); }} className={`rounded-md py-2 ${method === 'email' ? 'bg-white shadow' : ''}`}>Email</button>
-          <button onClick={() => { setMethod('phone'); setCodeSent(false); setMessage(''); }} className={`rounded-md py-2 ${method === 'phone' ? 'bg-white shadow' : ''}`}>Phone</button>
-        </div>
+            <div className="divider my-5">or use a verification code</div>
 
-        {!codeSent ? (
-          <form onSubmit={sendCode} className="space-y-4">
-            <label className="block text-sm font-medium text-gray-700">
-              {method === 'email' ? 'Email address' : 'Phone number with country code'}
-              <input required type={method === 'email' ? 'email' : 'tel'} value={destination} onChange={(event) => setDestination(event.target.value)} placeholder={method === 'email' ? 'you@example.com' : '+14155550123'} className="mt-1 w-full rounded-lg border px-4 py-3" />
-            </label>
-            {method === 'phone' && (
-              <label className="block text-sm font-medium text-gray-700">Send code by
-                <select value={channel} onChange={(event) => setChannel(event.target.value)} className="mt-1 w-full rounded-lg border px-4 py-3">
-                  <option value="sms">SMS</option><option value="whatsapp">WhatsApp</option>
-                </select>
-              </label>
+            <div className="auth-methods mb-5">
+              <button onClick={() => { setMethod('email'); setCodeSent(false); setMessage(''); }} className={`auth-method ${method === 'email' ? 'active' : ''}`}>Email</button>
+              <button onClick={() => { setMethod('phone'); setCodeSent(false); setMessage(''); }} className={`auth-method ${method === 'phone' ? 'active' : ''}`}>Phone</button>
+            </div>
+
+            {!codeSent ? (
+              <form onSubmit={sendCode} className="space-y-4">
+                <label className="field-label">
+                  {method === 'email' ? 'Email address' : 'Phone number with country code'}
+                  <input required type={method === 'email' ? 'email' : 'tel'} value={destination} onChange={(event) => setDestination(event.target.value)} placeholder={method === 'email' ? 'you@example.com' : '+14155550123'} className="field mt-2" />
+                </label>
+                {method === 'phone' && (
+                  <label className="field-label">Send code by
+                    <select value={channel} onChange={(event) => setChannel(event.target.value)} className="field mt-2">
+                      <option value="sms">SMS</option><option value="whatsapp">WhatsApp</option>
+                    </select>
+                  </label>
+                )}
+                <button disabled={busy} className="btn-primary w-full">{busy ? 'Sending…' : 'Send verification code'}</button>
+              </form>
+            ) : (
+              <form onSubmit={verify} className="space-y-4">
+                <label className="field-label">Verification code sent to {destination}
+                  <input required inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(event) => setCode(event.target.value)} className="field mt-2 text-center text-lg tracking-[0.35em]" />
+                </label>
+                <button disabled={busy} className="btn-primary w-full">{busy ? 'Verifying…' : 'Verify and continue'}</button>
+                <button type="button" onClick={() => { setCodeSent(false); setCode(''); }} className="text-link w-full py-2 text-sm">Use a different address</button>
+              </form>
             )}
-            <button disabled={busy} className="w-full rounded-lg bg-indigo-600 py-3 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">{busy ? 'Sending…' : 'Send verification code'}</button>
-          </form>
-        ) : (
-          <form onSubmit={verify} className="space-y-4">
-            <label className="block text-sm font-medium text-gray-700">Verification code sent to {destination}
-              <input required inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(event) => setCode(event.target.value)} className="mt-1 w-full rounded-lg border px-4 py-3 tracking-widest" />
-            </label>
-            <button disabled={busy} className="w-full rounded-lg bg-indigo-600 py-3 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">{busy ? 'Verifying…' : 'Verify and continue'}</button>
-            <button type="button" onClick={() => { setCodeSent(false); setCode(''); }} className="w-full py-2 text-sm text-indigo-700">Use a different address</button>
-          </form>
-        )}
 
-        {message && <p role="status" className="mt-4 text-center text-sm text-gray-700">{message}</p>}
-      </section>
+            {message && <p role="status" className="notice mt-4">{message}</p>}
+            <p className="mt-6 text-center text-xs text-slate-500">Your sign-in method verifies the account used for event access.</p>
+          </div>
+        </section>
+      </div>
     </main>
   );
 }

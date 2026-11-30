@@ -14,7 +14,7 @@ function QRCodeBox() {
       const res = await http.get("/qr/generate");
       setQrImage(res.data.qr_image_base64);
       setError("");
-    } catch (err) {
+    } catch {
       setError("Failed to load QR code");
     } finally {
       setLoading(false);

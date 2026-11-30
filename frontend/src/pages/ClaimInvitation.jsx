@@ -1,15 +1,17 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
+import { ArrowLeft, QrCode, RefreshCw, TicketCheck } from 'lucide-react';
 import http from '../api/http';
-import { AuthContext } from '../context/AuthContext';
+import { AuthContext } from '../context/auth-context';
 
 export default function ClaimInvitation() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const claimToken = searchParams.get('token');
   const invitationId = searchParams.get('invitation');
-  const { user } = useContext(AuthContext);
+  const { user, logout } = useContext(AuthContext);
+  const location = useLocation();
   const [pass, setPass] = useState(null);
   const [invitation, setInvitation] = useState(null);
   const [members, setMembers] = useState([]);
@@ -17,6 +19,7 @@ export default function ClaimInvitation() {
   const [memberNames, setMemberNames] = useState(['']);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [accountMismatch, setAccountMismatch] = useState(false);
   const initialLoadRef = useRef(new Map());
 
   const refreshInvitation = useCallback(async (id) => {
@@ -48,14 +51,28 @@ export default function ClaimInvitation() {
   const claim = async () => {
     setBusy(true);
     setMessage('');
+    setAccountMismatch(false);
     try {
       const { data } = await http.post('/invitations/claim', { claimToken });
       navigate(`/claim?invitation=${encodeURIComponent(data.invitation.id)}`, { replace: true });
     } catch (error) {
-      setMessage(error.response?.data?.error || 'Could not claim invitation');
+      if (error.response?.status === 403) {
+        setAccountMismatch(true);
+        setMessage('This invitation was sent to a different verified email or phone. Sign in with the contact the host invited.');
+      } else {
+        setMessage(error.response?.data?.error || 'Could not claim invitation');
+      }
     } finally {
       setBusy(false);
     }
+  };
+
+  const switchAccount = async () => {
+    await logout();
+    navigate('/', {
+      replace: true,
+      state: { from: { pathname: location.pathname, search: location.search } },
+    });
   };
 
   const registerMembers = async (event) => {
@@ -97,41 +114,55 @@ export default function ClaimInvitation() {
   const remaining = invitation ? invitation.guest_limit - members.length : 0;
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
-      <section className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-sm sm:p-8">
-        <h1 className="text-center text-2xl font-bold">{invitation?.event?.name || 'Your event invitation'}</h1>
-        {invitation?.event?.custom_message && <p className="mt-2 text-center text-slate-600">{invitation.event.custom_message}</p>}
-        {!claimToken && !invitationId && <p className="mt-4 text-center text-red-700">This invitation link is missing its token.</p>}
-        {!user && <p className="mt-4 text-center">Please <Link className="text-indigo-700 underline" to="/">sign in with the invited verified phone or email</Link> first.</p>}
-        {user && claimToken && !invitationId && <button onClick={claim} disabled={busy} className="mt-6 w-full rounded-lg bg-indigo-600 px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Claiming…' : 'Verify and claim invitation'}</button>}
+    <main className="app-page py-6 sm:py-10">
+      <div className="page-wrap max-w-4xl">
+        <header className="dashboard-topbar mb-6">
+          <div className="brand-lockup"><span className="brand-mark"><TicketCheck size={18} /></span> Event desk</div>
+          {user && <Link to="/events" className="btn-secondary"><ArrowLeft size={15} /> Events</Link>}
+        </header>
+        <section className="surface overflow-hidden">
+          <div className="bg-[var(--pine)] px-6 py-7 text-white sm:px-9 sm:py-9">
+            <span className="eyebrow" style={{ color: '#e7c875' }}>You’re on the list</span>
+            <h1 className="mt-2 font-serif text-3xl font-medium tracking-tight sm:text-4xl">{invitation?.event?.name || 'Your event invitation'}</h1>
+            {invitation?.event?.custom_message && <p className="mt-3 max-w-2xl leading-6 text-white/75">{invitation.event.custom_message}</p>}
+          </div>
+          <div className="p-6 sm:p-9">
+        {!claimToken && !invitationId && <p className="notice notice-error">This invitation link is missing its token.</p>}
+        {!user && <div className="max-w-xl"><p className="text-lg font-semibold">Claim your place</p><p className="mt-2 text-sm leading-6 text-slate-600">Sign in using the verified email or phone number the host invited. That confirms this invitation belongs to you.</p><p className="notice mt-4">Phone invitation? Choose Phone verification. Google sign-in works when its email matches the invite.</p><Link className="btn-primary mt-5 w-full sm:w-auto" to="/" state={{ from: location }}>Sign in to continue <ArrowLeft className="rotate-180" size={16} /></Link></div>}
+        {user && claimToken && !invitationId && <div className="max-w-xl"><p className="text-sm text-slate-600">Signed in as <strong className="text-[var(--ink)]">{user.email || user.phone}</strong>. This verified contact must match the invitation.</p><button onClick={claim} disabled={busy} className="btn-primary mt-5 w-full sm:w-auto">{busy ? 'Checking invitation…' : 'Confirm and claim'} <ArrowLeft className="rotate-180" size={16} /></button></div>}
+        {accountMismatch && <div className="mt-4 max-w-xl"><p role="alert" className="notice notice-error">{message}</p><button onClick={switchAccount} disabled={busy} className="btn-secondary mt-3 w-full disabled:opacity-50">Switch account and keep this invitation</button></div>}
 
         {invitation && pass && (
-          <div className="mt-6 grid gap-8 md:grid-cols-[260px_1fr]">
-            <div className="flex flex-col items-center gap-3">
-              <QRCodeSVG value={pass} size={240} level="Q" includeMargin />
-              <p className="text-center text-sm text-slate-600">This QR represents the group and can be checked in once.</p>
-              <button onClick={refreshPass} disabled={busy} className="text-sm text-indigo-700 underline disabled:opacity-50">Refresh my QR</button>
+          <div className="mt-8 grid gap-8 border-t border-[var(--line)] pt-8 md:grid-cols-[280px_1fr]">
+            <div className="flex flex-col items-center gap-4 rounded-2xl bg-[var(--paper)] p-5">
+              <span className="eyebrow">Your entry pass</span>
+              <div className="rounded-xl bg-white p-3 shadow-sm"><QRCodeSVG value={pass} size={220} level="Q" includeMargin /></div>
+              <p className="text-center text-sm leading-5 text-slate-600">One pass for the registered group. It can be checked in once.</p>
+              <button onClick={refreshPass} disabled={busy} className="btn-secondary w-full"><RefreshCw size={15} />Refresh QR</button>
             </div>
             <div>
-              <h2 className="text-lg font-semibold">Register your group</h2>
-              <p className="mt-1 text-sm text-slate-600">Up to {invitation.guest_limit} people total. The scanner checks in the registered group together.</p>
-              {members.length > 0 && <ul className="my-3 list-inside list-disc text-sm">{members.map((member) => <li key={member.id}>{member.display_name}{member.checked_in_at ? ' · checked in' : ''}</li>)}</ul>}
+              <span className="eyebrow">Group details</span>
+              <h2 className="mt-2 font-serif text-2xl font-medium">Add your guests</h2>
+              <p className="mt-2 text-sm leading-6 text-slate-600">Add up to {invitation.guest_limit} people. Your group is checked in together.</p>
+              {members.length > 0 && <ul className="my-4 space-y-2">{members.map((member) => <li key={member.id} className="flex items-center justify-between rounded-xl border border-[var(--line)] bg-white px-3 py-2 text-sm"><span>{member.display_name}</span>{member.checked_in_at && <span className="status-pill">Checked in</span>}</li>)}</ul>}
               {remaining > 0 ? (
-                <form onSubmit={registerMembers} className="mt-4 space-y-3">
-                  <label className="block text-sm font-medium">People to add now
-                    <input type="number" min="1" max={remaining} value={Math.min(memberCount, remaining)} onChange={(event) => { const count = Number(event.target.value); setMemberCount(count); setMemberNames((old) => Array.from({ length: count }, (_, index) => old[index] ?? '')); }} className="mt-1 w-full rounded-lg border px-3 py-2" />
+                <form onSubmit={registerMembers} className="mt-5 space-y-3">
+                  <label className="field-label">People to add now
+                    <input type="number" min="1" max={remaining} value={Math.min(memberCount, remaining)} onChange={(event) => { const count = Number(event.target.value); setMemberCount(count); setMemberNames((old) => Array.from({ length: count }, (_, index) => old[index] ?? '')); }} className="field mt-2" />
                   </label>
                   {Array.from({ length: Math.min(memberCount, remaining) }, (_, index) => (
-                    <input key={index} required maxLength={120} value={memberNames[index] ?? ''} onChange={(event) => setMemberNames((old) => old.map((name, i) => i === index ? event.target.value : name))} placeholder={`Guest ${members.length + index + 1} name`} className="w-full rounded-lg border px-3 py-2" />
+                    <input key={index} required maxLength={120} value={memberNames[index] ?? ''} onChange={(event) => setMemberNames((old) => old.map((name, i) => i === index ? event.target.value : name))} placeholder={`Guest ${members.length + index + 1} name`} className="field" />
                   ))}
-                  <button disabled={busy} className="w-full rounded-lg bg-slate-900 px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Saving…' : 'Save group members'}</button>
+                  <button disabled={busy} className="btn-primary w-full"><QrCode size={17} />{busy ? 'Saving…' : 'Save guest list'}</button>
                 </form>
-              ) : <p className="mt-3 rounded bg-green-50 p-3 text-sm text-green-800">Guest limit reached. Your group is ready.</p>}
+              ) : <p className="notice notice-success mt-4">Guest limit reached. Your group is ready.</p>}
             </div>
           </div>
         )}
-        {message && <p role="status" className="mt-5 text-center text-sm text-slate-700">{message}</p>}
-      </section>
+        {message && !accountMismatch && <p role="status" className={`notice mt-5 ${message.toLowerCase().includes('saved') || message.toLowerCase().includes('refreshed') ? 'notice-success' : ''}`}>{message}</p>}
+          </div>
+        </section>
+      </div>
     </main>
   );
 }

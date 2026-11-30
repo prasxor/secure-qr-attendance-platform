@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { Link } from 'react-router-dom';
+import { ArrowLeft, ScanLine, ShieldCheck } from 'lucide-react';
 import http from '../api/http';
 
 function beep(times = 1) {
@@ -169,38 +170,38 @@ export default function AdminScanner() {
   }, [challenge, guests.length, otp, selectedEvent, selectedEventId]);
 
   return (
-    <main className="min-h-screen bg-slate-100 p-3 sm:p-6">
-      <div className="mx-auto max-w-6xl">
-        <header className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white p-4 shadow-sm">
-          <div><h1 className="text-2xl font-bold">Visitor check-in</h1><p className="text-sm text-slate-500">Scan one group QR; confirm the recipient OTP to admit its registered guests.</p></div>
-          <Link to="/events" className="rounded-lg border px-4 py-2">Events</Link>
+    <main className="scanner-shell">
+      <div className="page-wrap max-w-6xl">
+        <header className="scanner-panel mb-4 flex flex-wrap items-center justify-between gap-4">
+          <div><div className="brand-lockup text-white"><span className="brand-mark"><ScanLine size={18} /></span> Event desk <span className="ml-1 text-white/40">/</span> Entry</div><h1 className="mt-5 font-serif text-3xl font-medium sm:text-4xl">Door check-in</h1><p className="mt-1 text-sm text-white/60">Scan the group pass, verify the guest, welcome them in.</p></div>
+          <Link to="/events" className="btn-secondary"><ArrowLeft size={15} /> Events</Link>
         </header>
 
-        {events.length > 0 && <label className="mb-4 block rounded-xl bg-white p-4 text-sm font-medium shadow-sm">Event
-          <select value={selectedEventId} onChange={(event) => { setSelectedEventId(event.target.value); setChallenge(null); setMessage(''); }} className="mt-1 w-full rounded-lg border px-3 py-2">
+        {events.length > 0 && <label className="field-label mb-4 block rounded-xl bg-[#22332e] p-4 text-sm text-white">Active event
+          <select value={selectedEventId} onChange={(event) => { setSelectedEventId(event.target.value); setChallenge(null); setMessage(''); }} className="field mt-2">
             {events.map((event) => <option key={event.id} value={event.id}>{event.name} · {event.status}</option>)}
           </select>
         </label>}
 
         <div className="grid gap-4 md:grid-cols-[minmax(0,1.1fr)_minmax(300px,0.9fr)]">
-          <section className="rounded-2xl bg-white p-4 shadow-sm sm:p-6">
-            <h2 className="mb-3 font-semibold">Camera scanner</h2>
-            <div id="reader" className="mx-auto min-h-64 w-full max-w-xl overflow-hidden rounded-xl border-2 border-indigo-400 bg-slate-950" />
-            {!selectedEvent && <p className="mt-3 text-sm text-slate-600">{message}</p>}
+          <section className="scanner-panel">
+            <div className="mb-4 flex items-center justify-between"><h2 className="font-serif text-2xl">Camera scanner</h2><span className="status-pill"><span className="inline-block h-2 w-2 rounded-full bg-[var(--coral)]" /> Live</span></div>
+            <div id="reader" className="mx-auto min-h-64 w-full max-w-xl overflow-hidden rounded-xl border-2 border-[var(--gold)] bg-[#101b17]" />
+            {!selectedEvent && <p className="notice mt-3">{message}</p>}
           </section>
 
-          <section className="min-h-64 rounded-2xl bg-white p-5 shadow-sm sm:p-6">
-            <h2 className="text-lg font-semibold">Scan result</h2>
-            <p role="status" className="mt-2 rounded-lg bg-slate-50 p-3 text-sm">{message || (busy ? 'Processing…' : 'Waiting for a QR code')}</p>
-            {visitorProfile && <div className="mt-4 flex items-start gap-3 rounded-lg border p-3">
-              {visitorProfile.photo_url ? <img src={visitorProfile.photo_url} alt="Guest profile" className="h-16 w-16 rounded-full object-cover" /> : <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-xl font-bold text-indigo-700">{visitorProfile.display_name?.slice(0, 1)?.toUpperCase() || '?'}</div>}
-              <div><p className="font-semibold">{visitorProfile.display_name}</p><p className="text-sm text-slate-600">{visitorProfile.bio || 'No profile bio provided.'}</p></div>
+          <section className="scanner-panel min-h-64">
+            <div className="mb-3 flex items-center gap-2"><ShieldCheck className="text-[#e7c875]" size={18} /><h2 className="font-serif text-2xl">Scan result</h2></div>
+            <p role="status" className="notice">{message || (busy ? 'Processing…' : 'Waiting for a QR code')}</p>
+            {visitorProfile && <div className="mt-4 flex items-start gap-3 rounded-xl border border-white/10 bg-black/10 p-3">
+              {visitorProfile.photo_url ? <img src={visitorProfile.photo_url} alt="Guest profile" className="h-16 w-16 rounded-full object-cover" /> : <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[var(--gold)] text-xl font-bold text-[var(--pine)]">{visitorProfile.display_name?.slice(0, 1)?.toUpperCase() || '?'}</div>}
+              <div><p className="font-semibold">{visitorProfile.display_name}</p><p className="text-sm text-white/60">{visitorProfile.bio || 'No profile bio provided.'}</p></div>
             </div>}
-            {guests.length > 0 && <div className="mt-3 rounded-lg border p-3"><p className="mb-1 text-sm font-semibold">Registered group</p><ul className="list-inside list-disc text-sm">{guests.map((guest, index) => <li key={`${guest}-${index}`}>{guest}</li>)}</ul></div>}
+            {guests.length > 0 && <div className="mt-3 rounded-xl border border-white/10 p-3"><p className="mb-2 text-sm font-semibold">Registered group</p><ul className="space-y-1 text-sm text-white/75">{guests.map((guest, index) => <li key={`${guest}-${index}`}>• {guest}</li>)}</ul></div>}
             {challenge && <form onSubmit={verifyOtp} className="mt-4 space-y-3">
-              <p className="text-sm">Enter the six-digit code sent to <strong>{challenge.target}</strong>. It expires in five minutes.</p>
-              <input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={otp} onChange={(event) => setOtp(event.target.value)} placeholder="6-digit OTP" className="w-full rounded-lg border px-4 py-3 text-center text-xl tracking-[0.4em]" />
-              <button disabled={busy} className="w-full rounded-lg bg-indigo-600 px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Verifying…' : 'Confirm and admit group'}</button>
+              <p className="text-sm text-white/70">Enter the six-digit code sent to <strong className="text-white">{challenge.target}</strong>. Expires in five minutes.</p>
+              <input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={otp} onChange={(event) => setOtp(event.target.value)} placeholder="6-digit OTP" className="field text-center text-xl tracking-[0.4em]" />
+              <button disabled={busy} className="btn-primary w-full">{busy ? 'Verifying…' : 'Confirm and admit group'}</button>
               {import.meta.env.DEV && <p className="text-xs text-slate-500">Local trial: the OTP is printed in the server terminal.</p>}
             </form>}
           </section>
